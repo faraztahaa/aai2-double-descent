@@ -47,6 +47,7 @@ def main():
     plt.title("Model-Wise Double Descent on MNIST (n = 4,000, 15% Label Noise)")
     plt.grid(True, alpha=0.3)
     plt.legend()
+    plt.ylim(0, 35)
     plt.tight_layout()
     plt.savefig("figures/double_descent_curve.png", dpi=300)
     plt.close()
