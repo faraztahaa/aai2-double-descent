@@ -31,18 +31,21 @@ aai2-double-descent/
 │   └── weight_decay_comparison.png    # Regularization ablation (wd = 0.0 vs. 0.01)
 ├── requirements.txt        # Python dependencies
 └── README.md               # Setup and reproduction instructions
+├── scientific-note.qmd                  # Quarto source for the scientific note
+├── scientific-note.pdf                  # Rendered 4-page scientific note
+├── Double_Descent_Presentation.pptx     # 63-slide presentation deck
 ```
 
 ---
 
 ## Experimental Setup
 
-* **Dataset:** Deterministic subset of $n = 4{,}000$ MNIST training images (`seed = 42`) and the full $10{,}000$ clean MNIST test set.
-* **Label Noise:** $15\%$ of training labels ($600$ samples) are deterministically corrupted to uniformly random incorrect classes; test labels remain $100\%$ clean.
-* **Architecture:** Fully connected MLP (`784 -> k -> k -> 10`) with ReLU activations across 15 hidden widths:
+- **Data Acquisition:** No manual download is required. Running `python -m src.train` automatically downloads the official MNIST dataset via `torchvision.datasets.MNIST` into `data/`, deterministically subsamples $n = 4{,}000$ training images (`seed = 42`), and injects $15\%$ uniform label noise (`src/dataset.py`).
+- **Dataset:** Deterministic subset of $n = 4{,}000$ MNIST training images (`seed = 42`) and the full $10{,}000$ clean MNIST test set.
+- **Label Noise:** $15\%$ of training labels ($600$ samples) are deterministically corrupted to uniformly random incorrect classes; test labels remain $100\%$ clean.
+- **Architecture:** Fully connected MLP (`784 -> k -> k -> 10`) with ReLU activations across 15 hidden widths:
   $$k \in \{2, 4, 6, 8, 12, 16, 20, 24, 32, 48, 64, 96, 128, 256, 512\}$$
-* **Training:** Adam optimizer (`lr = 1e-3`), batch size `128`, trained for `150` epochs without early stopping under two conditions: `weight_decay = 0.0` and `weight_decay = 0.01`.
-
+- **Training:** Adam optimizer (`lr = 1e-3`), batch size `128`, trained for `150` epochs without early stopping under two conditions: `weight_decay = 0.0` and `weight_decay = 0.01`.
 ---
 
 ## Reproduction Instructions
