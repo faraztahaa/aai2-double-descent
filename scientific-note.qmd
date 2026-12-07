@@ -1,0 +1,88 @@
+---
+title: "Model-Wise Double Descent on Noisy MNIST"
+subtitle: "A small-scale empirical study"
+author: "Muhammad Faraz Taha, Ayman Antar, Furkan Fatih Samli, Charu Purwanand, Erval Tchougo Seule"
+date: "2026-12-08"
+format:
+  typst:
+    papersize: a4
+    margin:
+      x: 2.3cm
+      y: 2.2cm
+    fontsize: 10pt
+    page-numbering: "1"
+---
+
+## 1. Problem and motivation
+
+Increasing a model's capacity can improve its ability to learn, but it can also allow the model to fit accidental features of the training set. The traditional bias-variance account describes a U-shaped test-error curve: error initially decreases as capacity increases, then rises as overfitting becomes dominant. Modern overparameterized models can instead exhibit *double descent*: after this rise, test error decreases again as capacity grows further [1, 2].
+
+This study asks whether a small neural network experiment on MNIST exhibits that pattern when model width is varied. It also examines how a weight penalty changes the observed curve. This is an independent, small-scale illustration of model-wise double descent, not an exact reproduction of a specific paper's experimental protocol.
+
+## 2. Essential theoretical background
+
+Generalization error measures performance on examples not used for training. A model with too little capacity may fail to capture useful patterns; a more flexible one can fit the training set better, potentially including noise. An *interpolating* classifier achieves zero classification error on the training examples. Around the transition to interpolation, test error may be elevated, while additional capacity can subsequently reduce it [1, 2].
+
+The number of parameters alone does not determine whether a neural network interpolates: the data, architecture, optimizer and training duration also matter. In particular, equating the interpolation threshold with the point where parameter count equals sample count is not generally justified for neural networks. Here, interpolation is assessed using the observed training classification error, not parameter count.
+
+The optional regularization comparison adds an L2 penalty during Adam optimization. Such a penalty discourages large parameter values and can affect both fitting and generalization. Regularization is not required for double descent; it is included to study how the curve changes under a different training procedure.
+
+## 3. Relevant literature
+
+Belkin et al. [1] proposed a unified double-descent curve that extends the classical bias-variance picture beyond interpolation. Nakkiran et al. [2] investigated double descent in deep learning as model size and training time change, including experiments with noisy labels. Zhang et al. [3] showed that neural networks can fit randomly assigned labels, illustrating why fitting the training set alone does not guarantee generalization. The present experiment uses these ideas but changes the dataset, architecture and training protocol.
+
+## 4. Experimental design
+
+The training set consists of 4,000 images sampled from MNIST's 60,000 training images using seed 42. Exactly 15% of the selected training labels, or 600 labels, are replaced with a uniformly chosen *different* digit. The full 10,000-image MNIST test set retains its original labels. Images are normalized using mean 0.1307 and standard deviation 0.3081. Training error is measured against the corrupted labels; test error is measured against the original test labels.
+
+Each model is a fully connected network with architecture $784 \rightarrow k \rightarrow k \rightarrow 10$ and ReLU activations in the two hidden layers. The widths are $k \in \{2,4,6,8,12,16,20,24,32,48,64,96,128,256,512\}$, corresponding to 1,606--669,706 trainable parameters. Every configuration is trained on CPU for 150 epochs using cross-entropy loss, Adam with learning rate 0.001 and batches of 128, without early stopping. Each width is run once with no weight penalty and once with Adam's coupled L2 weight decay of 0.01, for 30 runs in total. The same seed is used for model initialization and random training operations. The penalty also applies to biases.
+
+The primary measurement is final classification error, the percentage of incorrectly classified examples. Cross-entropy losses are also saved. The code samples the data, injects noise, trains the models and writes the metrics to `results/metrics.csv`; a separate script plots them. The reported numbers below are taken from the saved results, not from a new rerun.
+
+## 5. Results
+
+Table 1 summarizes selected widths. In the unregularized condition, test error decreases from 71.57% at width 2 to 19.02% at width 8, rises to 23.44% at width 24, and subsequently falls to 11.50% at width 512. The width-24 result is 4.42 percentage points above the width-8 result. Training error decreases from 18.85% at width 8 to 1.075% at width 24; the first *tested* width with zero training classification error is 64.
+
+| Width $k$ | Parameters | Train error, no penalty | Test error, no penalty | Test error, L2 |
+|---:|---:|---:|---:|---:|
+| 2 | 1,606 | 69.60% | 71.57% | 41.58% |
+| 8 | 6,442 | 18.85% | 19.02% | 15.50% |
+| 24 | 19,690 | 1.075% | 23.44% | 13.90% |
+| 64 | 55,050 | 0.00% | 16.93% | 13.77% |
+| 512 | 669,706 | 0.00% | 11.50% | 10.27% |
+
+Table 1: Selected final errors from `results/metrics.csv`. L2 denotes Adam weight decay of 0.01; percentages are classification errors.
+
+![Unregularized training and test errors across model widths. The figure's label "interpolation peak" marks the test-error peak, not a measured zero-training-error threshold. The vertical axis is capped at 35%, clipping the width-2 errors.](figures/double_descent_curve.png){ width=85% }
+
+The regularized condition has a smaller rise around the unregularized peak: its test error is 12.74% at width 16 and 13.90% at width 24. At width 24, its training error is 10.85%, versus 1.075% without the penalty. At width 512, its training error is 3.40% and its test error is 10.27%. The regularized curve still has fluctuations; it is not strictly monotonic.
+
+The classification-error pattern does not imply the same result for every metric. Unregularized test cross-entropy is 0.69551 at width 8, peaks at 1.24925 at width 24, and is 0.72539 at width 512: it does not fall below the width-8 value.
+
+## 6. Interpretation
+
+The unregularized results show a decrease, an increase and a second decrease in test classification error as width grows. The widest tested model both fits the noisy training labels and has lower test error than the width-8 local minimum. This is qualitatively consistent with model-wise double descent, and illustrates why larger models do not necessarily generalize worse.
+
+The observed test-error peak should not be identified exactly with the interpolation threshold. At width 24, 43 of the 4,000 training examples are still misclassified; at width 64, none are misclassified. Only the tested widths and final epoch are observed, so the exact transition and its relationship to the peak remain unresolved.
+
+Adding the L2 penalty produces a flatter test-error curve in this particular comparison, and yields higher training error at width 24. This is consistent with the penalty changing the fitting behavior, but the experiment does not separately report errors on clean and corrupted training examples. It therefore cannot directly quantify how much noisy-label memorization the penalty prevented. Nor does it measure weight norms or decision-boundary smoothness, so those cannot be claimed as observed mechanisms.
+
+## 7. Limitations
+
+Only one dataset subset, noise realization and model seed were used; no variability across seeds or confidence intervals are reported. The result should therefore be treated as an observation for this run, not as evidence of a stable curve across random choices. The fixed 150-epoch budget does not establish that each model converged, and no per-epoch metrics were saved. Different training durations could change the curve.
+
+The width sweep is discrete, and the same test set was used to identify the displayed peak and minimum. Their precise locations should not be treated as independently confirmed. The study also uses one noise level, one architecture and one nonzero weight-decay value; it does not establish how broadly the behavior generalizes or whether other penalties remove the peak. Training and test errors are not directly comparable as estimates on the same label distribution because training labels are corrupted and test labels are clean.
+
+Finally, random seeds support repeatability within a given environment but do not guarantee identical results across software versions or hardware. Repeating the sweep across seeds, recording learning curves and testing a denser range of widths would strengthen the evidence.
+
+## 8. Conclusion
+
+The saved MNIST results show a double-descent-shaped test classification error curve for one sequence of neural networks. The L2 comparison changes and flattens the curve in this run. These observations provide a compact illustration of the phenomenon, but the single-seed, fixed-duration experiment does not establish a precise interpolation peak or a general causal explanation.
+
+{{< pagebreak >}}
+
+## 9. References
+
+1. Belkin, M., Hsu, D., Ma, S., and Mandal, S. (2019). Reconciling modern machine-learning practice and the classical bias-variance trade-off. *Proceedings of the National Academy of Sciences*, 116(32), 15849--15854. <https://doi.org/10.1073/pnas.1903070116>
+2. Nakkiran, P., Kaplun, G., Bansal, Y., Yang, T., Barak, B., and Sutskever, I. (2020). Deep double descent: Where bigger models and more data hurt. *International Conference on Learning Representations*. <https://arxiv.org/abs/1912.02292>
+3. Zhang, C., Bengio, S., Hardt, M., Recht, B., and Vinyals, O. (2017). Understanding deep learning requires rethinking generalization. *International Conference on Learning Representations*. <https://arxiv.org/abs/1611.03530>
